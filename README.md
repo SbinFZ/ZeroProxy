@@ -1,43 +1,44 @@
 # ZeroProxy
 
-🚀 **一个极致轻量、零依赖的 Java 8 反向代理实现。完美解决“子目录代理时前端绝对路径导致的 404 穿透问题”。**
+[**English**](README.md) | [简体中文](README_zh-CN.md)
 
-## 🌟 为什么造这个轮子？
+![Java Support](https://img.shields.io/badge/Java-8%2B-blue.svg)
+![License](https://img.shields.io/badge/License-MIT-green.svg)
+![Zero Dependencies](https://img.shields.io/badge/Dependencies-0-brightgreen.svg)
 
-在日常开发和内部系统部署中，我们经常需要把不同的 Web 应用统一挂载到一个域名的不同子目录下。例如：
-- `http://localhost:8080/oa` -> `https://oa.xxx.com`
-- `http://localhost:8080/crm` -> `https://crm.xxx.com`
+🚀 **A zero-dependency, single-file Java 8 reverse proxy.** 
+Elegantly solves the infamous **"Absolute Path 404"** issue when proxying target websites under sub-directories using intelligent HTTP `Referer` routing.
 
-**痛点：前端绝对路径导致 404**
-当我们通过 `/oa` 访问目标网站时，如果该网站的前端代码写死了绝对路径（如 `<script src="/js/app.js">` 或者是 React/Vue 中调用的 `fetch('/api/login')`），浏览器会直接向代理服务器的根路径 `http://localhost:8080/api/login` 发起请求。
-因为丢失了 `/oa` 这个上下文前缀，代理服务器无法将请求正确路由给对应的后端，从而导致 **404 Not Found**。
+## 🌟 Why ZeroProxy?
 
-常规的解决方案要么是**强行修改源站代码**（工作量大且不可控），要么是通过 Nginx 编写复杂的 `sub_filter` 正则替换 HTML 内容。
+When deploying multiple web applications under a single domain using sub-directory routing (e.g., `http://localhost:8080/oa` -> `https://oa.xxx.com`), a common and frustrating issue arises:
 
-## 💡 核心亮点：Referer 智能推断路由
+**The Absolute Path 404 Problem**
+If the target website's frontend code uses absolute paths (e.g., `<script src="/js/app.js">` or `fetch('/api/login')`), the browser will send requests directly to the proxy's root (`http://localhost:8080/api/login`), losing the `/oa` context prefix. The proxy server cannot route this request, resulting in a **404 Not Found**.
 
-本项目**不依赖 Spring Boot，不依赖 Maven/Gradle，仅靠一个单文件 `.java` 即可运行**（完美兼容 Java 8）。
+Traditional solutions require **hardcoding frontend source code** or writing complex `sub_filter` regex rules in Nginx. ZeroProxy fixes this automatically.
 
-**工作原理：**
-**坚决不修改源网站代码。**
-我们利用 HTTP 协议自带的 `Referer` 头。当浏览器从 `/oa` 页面发起 `/api/login` 资源请求时，会自动带上 `Referer: http://localhost:8080/oa`。
-代理程序在遇到未知的根路径（如 `/api`、`/js`）时，会：
-1. 提取请求头中的 `Referer`。
-2. 解析 `Referer` 的路径部分（如 `/oa`）。
-3. 去路由表中查找 `/oa` 对应的目标服务器。
-4. 将该未知请求无缝转发到对应的目标服务器上。
+## 💡 The Magic: Intelligent Referer Routing
 
-这样，即使多个代理站点都使用了同名的 `/api` 接口，代理也能根据 `Referer` 完美区分并将它们路由回各自正确的归属站点，互相不打架。
+ZeroProxy requires **NO Spring Boot, NO Maven, and NO Gradle**. It's just a pure `.java` file.
 
----
+**How it works without modifying the target site's code:**
+When a browser requests `/api/login` from the `/oa` page, it automatically attaches an HTTP header: `Referer: http://localhost:8080/oa`. 
+When ZeroProxy encounters an unknown root path request, it:
+1. Extracts the `Referer` header.
+2. Parses the path context (e.g., `/oa`).
+3. Looks up the target server bound to `/oa`.
+4. Seamlessly forwards the request to the correct target server.
 
-## 🛠️ 快速开始
+This guarantees that even if multiple proxied sites share the exact same `/api` endpoints, ZeroProxy will route them flawlessly without conflicts.
 
-### 1. 环境要求
-- JDK 8 或更高版本（本项目基于 `HttpServer` 和 `HttpURLConnection` 构建）。
+## 🚀 Quick Start
 
-### 2. 配置路由
-打开 `ZeroProxy.java`，在静态代码块中修改你的路由映射：
+### 1. Requirements
+- JDK 8 or higher (Built strictly on native `HttpServer` and `HttpURLConnection`).
+
+### 2. Configure Routes
+Open `ZeroProxy.java` and modify your route mappings in the static block:
 ```java
 static {
     ROUTES.put("/oa", "https://oa.xxx.com");
@@ -46,33 +47,31 @@ static {
 }
 ```
 
-### 3. 编译与运行
-由于是单文件源码，不需要构建工具：
+### 3. Compile & Run
+No build tools required. Just compile and run:
 ```bash
-# 编译
+# Compile
 javac ZeroProxy.java
 
-# 运行 (默认监听 8080 端口)
+# Run (Listens on port 8080 by default)
 java ZeroProxy
 ```
-访问 `http://localhost:8080/oa` 即可看到效果！
+Visit `http://localhost:8080/oa` and watch the magic happen!
 
----
+## 🐳 Docker Deployment (Alpine JRE Example)
 
-## 🐳 Docker 部署 (以 Alpine 为例)
-
-如果你使用的是仅包含 JRE 的精简镜像（例如 `bladex/alpine-java:8_server-jre_cn_unlimited`），你需要先在有 JDK 的环境（或者宿主机）编译好 `.class` 文件。
+If you are using a stripped-down JRE image (like `bladex/alpine-java:8_server-jre_cn_unlimited`) that lacks `javac`, compile the `.class` files on your host machine first.
 
 ```bash
-# 1. 在宿主机编译
+# 1. Compile on host
 javac ZeroProxy.java
 
-# 2. 挂载当前目录并运行容器
-docker run -d --name minimal-proxy \
+# 2. Run in container mapping the directory
+docker run -d --name zero-proxy \
   -p 8080:8080 \
   -v $(pwd):/app -w /app \
   bladex/alpine-java:8_server-jre_cn_unlimited java ZeroProxy
 ```
 
 ## 📄 License
-MIT License
+Released under the MIT License.
